@@ -82,6 +82,9 @@ pre{margin:0;background:var(--code);color:#e9e8e3;border-radius:12px;padding:16p
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px)}
 #toast.show{opacity:1}
 .phone{display:none}
+[hidden]{display:none!important}
+.vibe input{flex:1 1 280px}
+#rand{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){#play{width:56px;height:56px}.rack{grid-template-columns:6.2em repeat(16,30px)}.lab{font-size:13px;padding:0 6px}#name{width:9em}.phone{display:block}}
@@ -107,10 +110,16 @@ pre{margin:0;background:var(--code);color:#e9e8e3;border-radius:12px;padding:16p
       <label class="sr" for="name">Beat name</label><input id="name" type="text" maxlength="60" placeholder="Beat name">
       <button id="save">Save beat</button>
       <button id="undo" title="Ctrl+Z">Undo</button>
-      <button id="rand">Randomize</button>
       <button id="clear">Clear</button>
       <label class="sr" for="preset">Preset</label><select id="preset"><option value="">Load a preset…</option></select>
     </div>
+    <form class="row vibe" id="vibeForm">
+      <label class="sr" for="vibe">Describe a vibe for the randomizer</label>
+      <input id="vibe" type="text" maxlength="200" placeholder="Describe a vibe, e.g. 60s synths with trance drops and big energy">
+      <button id="rand" type="submit">Randomize</button>
+      <button id="stopGen" type="button" hidden>Stop</button>
+    </form>
+    <p class="note" id="vibeNote" style="margin:-4px 0 14px">Leave the box empty for a fully random beat. Press Randomize again for another take.</p>
     <div class="scroll"><div class="rack" id="rack"></div></div>
     <p class="note phone">Swipe the grid sideways for steps 9 to 16.</p>
     <p class="note">Click a track name to mute it. Each bass column plays one note, so clicking a new row moves it. Space starts and stops.</p>
@@ -270,8 +279,84 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(strudel());t
 $('preset').innerHTML+=Object.keys(P).map(n=>`<option>${n}</option>`).join('');
 $('preset').onchange=e=>{if(!e.target.value)return;S=fromPreset(e.target.value);e.target.value='';commit();refresh();toast('Loaded '+S.name)};
 $('clear').onclick=()=>{for(const t of TR)S.steps[t.id].fill(false);S.bass.fill(-1);commit();refresh()};
-$('rand').onclick=()=>{const p={bd:0,sd:.12,cp:.15,rim:.22,hh:.5,oh:.2};for(const t of TR)S.steps[t.id]=S.steps[t.id].map((_,i)=>t.id==='bd'?i%4===0||Math.random()<.08:t.id==='cp'?i%8===4||Math.random()<p.cp*.4:Math.random()<p[t.id]);
-  S.bass=S.bass.map((_,i)=>Math.random()<(i%4===2?.8:.3)?(Math.random()<.6?7:Math.floor(Math.random()*8)):-1);S.name='Random '+Math.floor(Math.random()*900+100);commit();refresh()};
+/* ---------- vibe randomizer ---------- */
+const R=Math.random,pick=a=>a[Math.floor(R()*a.length)],chance=p=>R()<p;
+const at=(idx,p=1)=>Array.from({length:16},(_,i)=>idx.includes(i)&&chance(p));
+const each=f=>Array.from({length:16},(_,i)=>f(i));
+function randomSteps(s){const p={sd:.12,rim:.22,hh:.5,oh:.2};for(const t of TR)s.steps[t.id]=each(i=>t.id==='bd'?i%4===0||chance(.08):t.id==='cp'?i%8===4||chance(.06):chance(p[t.id]));
+  s.bass=each(i=>chance(i%4===2?.8:.3)?(chance(.6)?7:Math.floor(R()*8)):-1)}
+const DRUM={
+  bd:{four:()=>each(i=>i%4===0||(i===14&&chance(.3))||(i===7&&chance(.15))),broken:()=>each(i=>i===0||([3,8,11,14].includes(i)&&chance(.8)))},
+  sd:{none:()=>at([]),roll:()=>each(i=>i>=12||([8,10].includes(i)&&chance(.7))),back:()=>each(i=>i===4||i===12||(i===15&&chance(.4)))},
+  cp:{two4:()=>each(i=>i===4||i===12||(i===14&&chance(.2))),none:()=>at([])},
+  rim:{none:()=>at([]),shuffle:()=>at([1,3,6,7,10,13,15],.45)},
+  hh:{off:()=>at([2,6,10,14]),sixteen:()=>each(()=>chance(.75)),offplus:()=>each(i=>i%4===2||chance(.25))},
+  oh:{none:()=>at([]),off:()=>at([2,6,10,14]),some:()=>at([6,14],.8)}
+};
+const BASS={
+  rolling:()=>each(i=>i%4>=2?(i>=12&&chance(.4)?pick([5,4]):7):-1),
+  funky:()=>each(i=>[0,3,6,8,10,11,14].includes(i)&&chance(.8)?pick([7,7,2,4,3]):-1),
+  syncopated:()=>each(i=>[2,5,7,10,13,15].includes(i)&&chance(.85)?pick([7,7,6,4]):-1),
+  driving:()=>each(i=>i%4&&chance(.9)?7:-1),
+  sparse:()=>each(i=>[6,14].includes(i)?pick([7,6]):-1),
+  acid:()=>each(()=>chance(.7)?pick([7,7,7,2,6,5,4,3,0]):-1)
+};
+const VIBES=[
+  {re:/daft|french|filter|disco|funk|house/,label:'French filter house',bpm:124,swing:.15,cutoff:900,res:14,decay:.2,drive:.35,delay:.25,reverb:.2,d:{cp:'two4',hh:'sixteen',oh:'off'},bass:'funky'},
+  {re:/trance|ti[eë]sto|drop|big ?room|edm|festival|anthem|euphori/,label:'trance-style drop',bpm:132,reverb:.45,delay:.3,cutoff:700,res:8,decay:.15,d:{cp:'two4',sd:'roll',oh:'off'},bass:'rolling'},
+  {re:/hype|energy|energetic|bounc|tech ?house|groov|club|peak/,label:'tech house energy',bpm:126,swing:.1,drive:.5,decay:.18,d:{rim:'shuffle',hh:'offplus',cp:'two4'},bass:'syncopated'},
+  {re:/industrial|hard|dark|warehouse|berlin|rave|pound/,label:'hard Berlin techno',bpm:140,drive:.75,reverb:.4,cutoff:600,d:{hh:'sixteen',oh:'off'},bass:'driving'},
+  {re:/minimal|deep|chill|hypnotic|dub|sunrise|after ?hours/,label:'minimal and deep',bpm:122,swing:.25,drive:.15,delay:.4,reverb:.35,cutoff:350,res:4,decay:.3,d:{rim:'shuffle',hh:'off',oh:'none',cp:'none'},bass:'sparse'},
+  {re:/acid|303|squelch/,label:'acid squelch',res:20,cutoff:400,decay:.16,bass:'acid'},
+  {re:/broken|breaks?\b|electro|garage/,label:'broken kick',swing:.2,d:{bd:'broken',sd:'back'}}
+];
+const TWEAKS=[
+  {re:/[4-8]0s|retro|vintage|analog|old ?school|synth/,label:'vintage synth tone',f:s=>{s.reverb+=.15;s.drive-=.1;s.res+=4;s.delay+=.1}},
+  {re:/fast|uptempo/,label:'faster',f:s=>{s.bpm+=6}},
+  {re:/slow|laid.?back/,label:'slower',f:s=>{s.bpm-=6}}
+];
+const NUMS=['bpm','swing','cutoff','res','decay','drive','delay','reverb'];
+function offlineVibe(text){
+  const low=text.toLowerCase(),hits=VIBES.filter(v=>v.re.test(low)),tw=TWEAKS.filter(t=>t.re.test(low)),s=clean(S);
+  const base={bpm:128,swing:0,cutoff:550,res:8,decay:.22,drive:.3,delay:.2,reverb:.25};
+  for(const k of NUMS){const v=hits.map(h=>h[k]).filter(x=>x!==undefined);s[k]=v.length?v.reduce((a,b)=>a+b)/v.length:base[k]}
+  if(hits.length){const d={bd:'four',sd:'none',cp:'two4',rim:'none',hh:'offplus',oh:'some'};let bs='syncopated';for(const h of hits){Object.assign(d,h.d||{});if(h.bass)bs=h.bass}
+    for(const t of TR)s.steps[t.id]=DRUM[t.id][d[t.id]]();s.bass=BASS[bs]()}else randomSteps(s);
+  for(const t of tw)t.f(s);
+  const m=low.match(/\b(\d{2,3})\s*bpm/);s.bpm=m?+m[1]:Math.round(s.bpm+R()*4-2);
+  s.name=text.slice(0,60);const out=clean(s);
+  const labels=[...hits,...tw].map(h=>h.label);
+  return{s:out,why:labels.length?`Read offline as ${labels.join(' + ')}, ${out.bpm} BPM.`:'No style words I know in there, so this take is fully random.'}}
+let samP=window.claude?.use?window.claude.use('sample').catch(()=>null):Promise.resolve(null),aiOff=false,ctl=null,take=0;
+const ASK=(text,n)=>`You program a 16-step techno drum machine. Turn the listener's description into one original beat.
+Description: """${text}"""
+This is take ${n}: vary it from obvious defaults.
+Drum tracks: bd kick, sd snare, cp clap, rim rimshot, hh closed hat, oh open hat. Each is a 16-character string of "x" (hit) and "." (rest). Step 1 is the downbeat; 4 steps per beat.
+Bass: a 16-character string, "." for rest or a digit choosing a note in C minor: 0=G3 1=D#3 2=C3 3=A#2 4=G2 5=F2 6=D#2 7=C2 (7 is the root).
+Ranges: bpm 60-200, swing 0-0.6, cutoff 80-4000 (Hz, bass filter), res 0-25, decay 0.05-0.8 (seconds), drive 0-1, delay 0-0.8, reverb 0-0.8.
+Artists or tracks named are references for the feel only: never copy a real song's pattern or melody.
+Reply with only JSON in this shape:
+{"name":"short title","why":"one sentence on the choices","bpm":124,"swing":0.1,"cutoff":800,"res":12,"decay":0.2,"drive":0.3,"delay":0.25,"reverb":0.3,"steps":{"bd":"x...x...x...x...","sd":"................","cp":"....x.......x...","rim":"................","hh":"..x...x...x...x.","oh":"................"},"bass":"..7...7...7...7."}`;
+const s16=v=>{v=String(v??'');return Array.from({length:16},(_,i)=>v[i]||'.')};
+async function aiVibe(text){
+  const sample=aiOff?null:await samP;if(!sample)return null;
+  ctl=new AbortController();
+  try{const o=await sample.json(ASK(text,++take),{modelTier:'quick',cache:false,signal:ctl.signal});
+    if(!o||typeof o!=='object'||!o.steps||typeof o.steps!=='object')return{err:'invalid_json'};
+    const n=JSON.parse(JSON.stringify(S));for(const k of NUMS)if(o[k]!==undefined)n[k]=o[k];
+    n.name=String(o.name||text);for(const t of TR)n.steps[t.id]=s16(o.steps[t.id]).map(c=>c==='x'||c==='X');n.bass=s16(o.bass).map(c=>/[0-7]/.test(c)?+c:-1);
+    return{s:clean(n),why:'Claude: '+String(o.why||'').slice(0,240)}}
+  catch(e){if(e?.code==='cancelled')throw e;if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e?.code))aiOff=true;return{err:e?.code||'error'}}
+  finally{ctl=null}}
+function busy(on){$('rand').disabled=on;$('rand').textContent=on?'Thinking…':'Randomize';$('stopGen').hidden=!on;$('vibe').disabled=on}
+$('stopGen').onclick=()=>ctl?.abort();
+$('vibeForm').addEventListener('submit',async e=>{e.preventDefault();const text=$('vibe').value.trim().slice(0,200);
+  if(!text){randomSteps(S);S.name='Random '+Math.floor(R()*900+100);commit();refresh();$('vibeNote').textContent='Fully random. Type a vibe above to steer it.';return}
+  busy(true);let res=null;
+  try{res=await aiVibe(text)}catch(err){busy(false);$('vibeNote').textContent='Stopped. Your beat is unchanged.';return}
+  busy(false);
+  if(!res?.s){const o=offlineVibe(text);res={s:o.s,why:(res?.err==='rate_limited'?'Claude is busy right now. ':res?.err?'Claude could not answer. ':'')+o.why}}
+  S=res.s;commit();refresh();$('vibeNote').textContent=res.why});
 $('undo').onclick=undo;
 document.addEventListener('keydown',e=>{const tag=e.target.tagName;if((e.ctrlKey||e.metaKey)&&e.key==='z'&&tag!=='INPUT'){e.preventDefault();undo()}
   if(e.code==='Space'&&!['INPUT','SELECT','TEXTAREA','BUTTON','A'].includes(tag)){e.preventDefault();playing?stop():play()}});

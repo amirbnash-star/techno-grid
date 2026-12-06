@@ -3,12 +3,12 @@
 A drum-machine style beat maker that plays in your browser and writes the [Strudel](https://strudel.cc) live-coding code for you.
 
 ![Stage: prototype](https://img.shields.io/badge/stage-prototype-orange)
-![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-blue)
+![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-blue)
 ![Built with Claude artifacts](https://img.shields.io/badge/built%20with-Claude%20artifacts-d97757)
 
 **Try it:** [live artifact on Claude](https://claude.ai/artifact/BjP4XbpDvpVVQ7HSTq6KLE) · or open `index.html` in any modern browser.
 
-![Techno Grid on a desktop, playing the Warehouse 132 preset](docs/screenshots/home-desktop.png)
+![Techno Grid on a desktop, playing a beat made from a typed vibe](docs/screenshots/home-desktop.png)
 
 <p>
   <img src="docs/screenshots/mobile-grid.png" width="250" alt="Grid on a phone">
@@ -23,6 +23,7 @@ Strudel (the browser version of TidalCycles) makes great techno, but you have to
 ## How it works
 
 - **Grid.** Six drum tracks (kick, snare, clap, rim, hat, open hat) and an 8-note bass roll in C minor, 16 steps each. Click a track name to mute it.
+- **Vibe randomizer.** Type a vibe, for example *daft punk style 60s synth with tiesto drops and james hype energy*, and press Randomize. In the Claude artifact, Claude turns it into a beat and says why. Anywhere else, a built-in style reader maps words like *filter house*, *trance drop*, *energy*, *hard*, *minimal*, *acid*, *60s* or *140 bpm* to patterns and sound settings. Leave the box empty for a fully random beat. Artist names are only a reference for feel: the patterns are generated, never copied from real songs.
 - **Sound.** Drums and the bass are synthesized with the Web Audio API, so nothing needs to download. A lookahead scheduler keeps timing tight; swing, drive, delay and reverb are on the master.
 - **Code.** Every change rewrites the Strudel code, for example:
   ```js
@@ -57,6 +58,7 @@ Then open http://localhost:8000. Click **Play** first: browsers only start audio
 ## Roadmap
 
 - [x] Artifact prototype: grid, synth engine, Strudel code, saves, MP3 export
+- [x] Vibe randomizer: Claude in the artifact, offline style reader everywhere else
 - [ ] Standalone web app on GitHub Pages
 - [ ] Accounts and saves across devices
 - [ ] Sharing a beat by link
