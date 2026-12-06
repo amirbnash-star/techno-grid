@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-06
+
+### Added
+- Vibe box for the randomizer: describe a style ("daft punk style 60s synth with tiesto drops") and Randomize builds a beat to match. Each press gives a new take.
+- In the Claude artifact, Claude reads the description and writes the pattern and sound settings, with a one-line reason. Stop cancels a take in progress.
+- Offline style reader used on GitHub Pages, or when Claude is unavailable: recognises French filter house, trance drops, tech house energy, hard techno, minimal, acid, broken beats, vintage synth tone, faster/slower and an explicit BPM.
+
+### Fixed
+- Hidden buttons no longer show up, because the button styles were overriding the `hidden` attribute.
+
 ## [0.1.0] - 2026-12-06
 
 ### Added
